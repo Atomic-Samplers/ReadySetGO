@@ -89,11 +89,21 @@ class DuplicateDetectionAlgorithm(ABC):
         Returns:
             int: number of unique structures found in the atoms_list
         """
-        self.reset_duplicate_detection(reset_indexing=reset_indexing)
-        self.preinitialise_global_descriptor_array(size=len(self.atoms_list))
-        unique_structures=0
-        for atoms in self.atoms_list:
+        # if (
+        #     self.global_descriptor_array is None
+        #     or len(self.global_descriptor_array.shape) < 2
+        #     or self.global_descriptor_array.shape[1] != len(self.atoms_list)
+        # ):
             
+        #     self.reset_duplicate_detection(reset_indexing=reset_indexing)
+        #     self.preinitialise_global_descriptor_array(size=len(self.atoms_list))
+        #     for atoms in self.atoms_list:
+        #         input_descriptor = self.get_input_global_descriptor(atoms)
+        #         self.add_to_global_descriptor_array(atoms, input_descriptor)
+        
+        unique_structures=0
+        
+        for atoms in self.atoms_list:
             input_descriptor=self.get_input_global_descriptor(atoms)
             unique_structures+=self.duplicate_check(atoms, input_descriptor)
             self.add_to_global_descriptor_array(atoms, input_descriptor)

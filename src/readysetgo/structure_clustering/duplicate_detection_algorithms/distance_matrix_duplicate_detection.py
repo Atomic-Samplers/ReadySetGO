@@ -80,7 +80,7 @@ class DistanceMatrixDuplicateDetection(DuplicateDetectionAlgorithm):
             bool: whether the most recent entry is unique
         """
         if len(self.dist_mat) == 0:
-            return False
+            return True
         else:
             if input_global_descriptor is None:
                 input_global_descriptor = self.get_input_global_descriptor(atoms)

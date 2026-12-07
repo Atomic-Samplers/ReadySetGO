@@ -1,3 +1,6 @@
+import copy
+from time import time
+
 import numpy as np
 from readysetgo.structure_clustering.duplicate_detection_algorithms.core import (
     DuplicateDetectionAlgorithm,
@@ -5,6 +8,7 @@ from readysetgo.structure_clustering.duplicate_detection_algorithms.core import 
 from numba import jit
 from ase import Atoms
 from readysetgo.structure_clustering.global_descriptors.core import GlobalDescriptor
+from tqdm import tqdm
 
 
 @jit(nopython=True)
@@ -24,18 +28,23 @@ def perturb_and_round_descriptor(
         perturbed_rounded[i] = np.round(perturbed / tolerance) * tolerance
 
     return perturbed_rounded
+
+
 @jit(nopython=True)
-def get_fast_distances_array(hash_array: np.ndarray, perturbations: int, dist_mat: np.ndarray) -> np.ndarray:
-        
+def get_fast_distances_array(
+    hash_array: np.ndarray, perturbations: int, dist_mat: np.ndarray
+) -> np.ndarray:
+
     for i in range(hash_array.shape[1]):
         for j in range(hash_array.shape[1]):
-            match_count=0
+            match_count = 0
             for k in range(hash_array.shape[0]):
-                if hash_array[k,i] == hash_array[k,j]:
-                    match_count+=1
-            dist_mat[i,j]=match_count
-    
-    return dist_mat / perturbations
+                if hash_array[k, i] == hash_array[k, j]:
+                    match_count += 1
+            dist_mat[i, j] = match_count
+
+    return 1 - (dist_mat / perturbations)
+
 
 class HashingDuplicateDetection(DuplicateDetectionAlgorithm):
     """
@@ -125,7 +134,7 @@ class HashingDuplicateDetection(DuplicateDetectionAlgorithm):
 
     def get_input_global_descriptor(self, atoms: Atoms) -> np.ndarray:
         return self.get_perturbed_rounded_hashed_global_descriptor(atoms)
-        
+
     # def add_new_atoms_for_grouping(
     #     self,
     #     perturbed_rounded_hashed_global_descriptor_array: np.ndarray[Any],
@@ -228,12 +237,8 @@ class HashingDuplicateDetection(DuplicateDetectionAlgorithm):
         initial_add = np.all(self.global_descriptor_array == 0)
 
         if not initial_add:
-            clash_vector = np.zeros(
-                len(input_global_descriptor), dtype=bool
-            )
-            for hash_index, hash_value in enumerate(
-                input_global_descriptor
-            ):
+            clash_vector = np.zeros(len(input_global_descriptor), dtype=bool)
+            for hash_index, hash_value in enumerate(input_global_descriptor):
                 if hash_value in self.global_descriptor_array[hash_index]:
                     clash_vector[hash_index] = True
 
@@ -248,51 +253,69 @@ class HashingDuplicateDetection(DuplicateDetectionAlgorithm):
 
         return bool(unique_structure)
 
-    def update_global_descriptor_and_clash_arrays(
+    def update_global_descriptor(
         self,
         atoms: Atoms,
         input_global_descriptor: np.ndarray,
     ) -> None:
+        """Updates the global descriptor array with a given atoms object and its associated hash vector. Ensures the global descriptor array is pre-initialized to the correct size before updating.
 
-        new_membership_array = np.zeros(
-            (self.perturbations, atoms.info["clustering_id"]), dtype=int
-        )
-        if (
-            not hasattr(self, "membership_array")
-            or len(self.membership_array.shape) < 2
-        ):
-            self.set_attribute("membership_array", new_membership_array)
-        else:
-            old_membership_array = self.membership_array.copy()
-            new_membership_array[
-                : old_membership_array.shape[0], : old_membership_array.shape[1]
-            ] = old_membership_array  # add the previous membership array to the left of the new membership array
+        Args:
+            atoms (Atoms): An ASE atoms object with a global descriptor key in the info dictionary
 
-        hash_array = self.global_descriptor_array.copy()
-
-        for hash_index, hash_value in enumerate(
-            input_global_descriptor
-        ):
+        Returns:      None
+        """
+        for hash_index, hash_value in enumerate(input_global_descriptor):
             if (
-                hash_value in hash_array[hash_index]
+                hash_value in self.global_descriptor_array[hash_index]
             ):  # if not unique get atom id of first structure with same hash and add to clash array
-                index = np.where(hash_array[hash_index] == hash_value)[0][0]
-                new_membership_array[hash_index, atoms.info["clustering_id"] - 1] = (
-                    index + 1
-                )
+                self.global_descriptor_array[
+                    hash_index, atoms.info["clustering_id"] - 1
+                ] = 0
             else:
-                new_membership_array[hash_index, atoms.info["clustering_id"] - 1] = (
-                    atoms.info["clustering_id"]
-                )
-            hash_array[hash_index, atoms.info["clustering_id"] - 1] = hash_value
+                self.global_descriptor_array[
+                    hash_index, atoms.info["clustering_id"] - 1
+                ] = hash_value
 
-        self.set_attribute("membership_array", new_membership_array)
-        self.set_attribute("global_descriptor_array", hash_array)
+    # def update_global_descriptor_and_clash_arrays(
+    #     self,
+    #     atoms: Atoms,
+    #     input_global_descriptor: np.ndarray,
+    # ) -> None:
+
+    #     # start_time=time()
+
+    #     # mem_array= self.membership_array
+    #     # hash_array = self.global_descriptor_array
+    #     # copy_time=time()
+
+    #     for hash_index, hash_value in enumerate(input_global_descriptor):
+    #         if (
+    #             hash_value in self.global_descriptor_array[hash_index]
+    #         ):  # if not unique get atom id of first structure with same hash and add to clash array
+    #             index = np.where(
+    #                 self.global_descriptor_array[hash_index] == hash_value
+    #             )[0][0]
+    #             self.membership_array[hash_index, atoms.info["clustering_id"] - 1] = (
+    #                 index + 1
+    #             )
+    #         else:
+    #             self.membership_array[hash_index, atoms.info["clustering_id"] - 1] = (
+    #                 atoms.info["clustering_id"]
+    #             )
+    #         self.global_descriptor_array[
+    #             hash_index, atoms.info["clustering_id"] - 1
+    #         ] = hash_value
+    #     # add_time=time()
+    #     # self.set_attribute("membership_array", self.membership_array)
+    #     # self.set_attribute("global_descriptor_array", self.global_descriptor_array)
+
+    #     # return copy_time-start_time, add_time-copy_time
 
     def add_to_global_descriptor_array(
         self,
         atoms: Atoms,
-        input_global_descriptor: np.ndarray | None = None,
+        input_global_descriptor: np.ndarray,
     ) -> None:
         """Updates the global descriptor array and clash array with a given atoms object and its associated hash vector. Ensures the global descriptor array and clash array are pre-initialized to the correct size before updating.
 
@@ -306,19 +329,23 @@ class HashingDuplicateDetection(DuplicateDetectionAlgorithm):
         if (
             not hasattr(self, "global_descriptor_array")
             or len(self.global_descriptor_array.shape) < 2
-        ): # if the global descriptor array has not been initialized or is not the correct shape, pre-initialize it to the correct size
+        ):  # if the global descriptor array has not been initialized or is not the correct shape, pre-initialize it to the correct size
             self.preinitialise_global_descriptor_array(
                 size=atoms.info["clustering_id"] * 2
             )
 
-        if len(self.global_descriptor_array[0,:]) < atoms.info["clustering_id"]: # if the global descriptor array is not large enough to accommodate the new atoms object, pre-initialize it to a larger size
+        if (
+            len(self.global_descriptor_array[0, :]) < atoms.info["clustering_id"]
+        ):  # if the global descriptor array is not large enough to accommodate the new atoms object, pre-initialize it to a larger size
             self.preinitialise_global_descriptor_array(
-                size=len(self.global_descriptor_array[0,:]) * 2
+                size=len(self.global_descriptor_array[0, :]) * 2
             )
-
-        self.update_global_descriptor_and_clash_arrays(
-            atoms, input_global_descriptor
-        )
+        
+        self.update_global_descriptor(atoms, input_global_descriptor)
+        # end_time = time()
+        
+        # return end_time - start_time
+        # return time_tuple
 
     # def add_all_hashes_to_hashing_array(
     #     self,
@@ -345,26 +372,65 @@ class HashingDuplicateDetection(DuplicateDetectionAlgorithm):
                 hash_array[:, : self.global_descriptor_array.shape[1]] = (
                     self.global_descriptor_array
                 )
+        mem_array = np.zeros((self.perturbations, size), dtype=int)
+        if hasattr(self, "membership_array"):
+            if len(self.membership_array.shape) > 1:
+                mem_array[:, : self.membership_array.shape[1]] = self.membership_array
 
         self.set_attribute("global_descriptor_array", hash_array)
+        self.set_attribute("membership_array", mem_array)
 
     # def detect_clashes_new_structure(structure, nto_hash_dict):
 
-    def duplicate_check( self,
+    def duplicate_check(
+        self,
         atoms: Atoms,
-        input_global_descriptor: np.ndarray | None = None,) -> bool:
+        input_global_descriptor: np.ndarray | None = None,
+    ) -> bool:
         if input_global_descriptor is None:
             input_global_descriptor = self.get_input_global_descriptor(atoms)
 
-        unique_structure = self.check_new_descriptor(
-            input_global_descriptor
-        )
+        unique_structure = self.check_new_descriptor(input_global_descriptor)
         return unique_structure
 
-    def get_distances_array(self) -> np.ndarray:
+    def detect_duplicates_in_atoms_list(self, reset_indexing: bool = False, verbose: int = 0) -> int:
+        """Performs duplicate detection on the atoms_list and fills the global descriptor array. Returns the number of unique structures found in the atoms_list. If reset_indexing is True, resets the indexing of the atoms_list and regenerates global descriptors for the atoms_list to ensure consistency. 
+
+        Args:
+            reset_indexing (bool, optional): whether to reset the indexing of the atoms_list and regenerate global descriptors. Defaults to False.
+
+        Returns:
+            int: number of unique structures found in the atoms_list
+        """
+
+
         
-        dist_mat=np.zeros((len(self.atoms_list), len(self.atoms_list)))
-        return get_fast_distances_array(self.global_descriptor_array, self.perturbations, dist_mat)
+        self.reset_duplicate_detection(reset_indexing=reset_indexing)
+        self.preinitialise_global_descriptor_array(size=len(self.atoms_list))
+        for atoms in tqdm(self.atoms_list, disable=verbose==0):
+            input_descriptor = self.get_input_global_descriptor(atoms)
+            self.add_to_global_descriptor_array(atoms, input_descriptor)
+        
+        non_zero_indices = np.nonzero(self.global_descriptor_array)
+        clash_array=np.zeros(self.global_descriptor_array.shape, dtype=bool)
+        clash_array[non_zero_indices] = True
+        
+        unique_structures = np.sum(
+            (
+                clash_array.sum(axis=0)
+                / self.perturbations
+                >= self.acceptance_rate
+            )
+        )
+        
+        return unique_structures
+
+    def get_distances_array(self) -> np.ndarray:
+
+        dist_mat = np.zeros((len(self.atoms_list), len(self.atoms_list)))
+        return get_fast_distances_array(
+            self.global_descriptor_array, self.perturbations, dist_mat
+        )
 
     # def convert_hash_array_to_group_dict(self, membership_array: np.ndarray) -> dict:
     #     # print(membership_array)

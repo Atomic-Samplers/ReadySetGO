@@ -4,12 +4,12 @@ from ase import Atoms
 from readysetgo.structure_clustering.duplicate_detection_algorithms.distance_matrix_duplicate_detection import DistanceMatrixDuplicateDetection
 from readysetgo.structure_clustering.duplicate_detection_algorithms.hashing_duplicate_detection import HashingDuplicateDetection
 from readysetgo.structure_clustering.duplicate_detection_algorithms.core import DuplicateDetectionAlgorithm
-
+from time import time
 def tune_tolerance_value(
     duplicate_detection_object: DuplicateDetectionAlgorithm,
     tuning_atoms_list: list[Atoms],
     target_structures: int | None = None,    
-    bin_search_steps: int = 20,
+    bin_search_steps: int = 50,
     target_upper: bool = False,
     verbose: int = 0,
 ) -> float:
@@ -75,17 +75,13 @@ def target_structure_binary_search(
     best_max = start_max
     exact_list = []
     all_diff_dict = {}
-    
+    print('steps', steps)
     for _ in range(steps):
-        duplicate_detection_object.reset_duplicate_detection(reset_indexing=False) 
-        duplicate_detection_object.set_attribute("tolerance", tolerance)
-        duplicate_detection_object.preinitialise_global_descriptor_array(size=len(atoms_list))
-        unique_structures = 0
-        for atoms in atoms_list: 
-            input_descriptor = duplicate_detection_object.get_input_global_descriptor(atoms)
-            unique_structures+=duplicate_detection_object.duplicate_check(atoms, input_global_descriptor=input_descriptor)
-            duplicate_detection_object.add_to_global_descriptor_array(atoms, input_global_descriptor=input_descriptor)
         
+        duplicate_detection_object.reset_duplicate_detection(reset_indexing=True) 
+        duplicate_detection_object.preinitialise_global_descriptor_array(size=len(atoms_list))
+        duplicate_detection_object.set_attribute("tolerance", tolerance)
+        unique_structures = duplicate_detection_object.detect_duplicates_in_atoms_list(reset_indexing=False)
         all_diff_dict[tolerance] = np.abs(unique_structures - target_structures)
         # more tolerance means less unique structures
         if (

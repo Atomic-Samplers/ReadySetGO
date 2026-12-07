@@ -46,7 +46,9 @@ src/readysetgo/structure_clustering/duplicate_detection_algorithms/utils/tune_to
 src/readysetgo/structure_clustering/global_descriptors/__init__.py
 src/readysetgo/structure_clustering/global_descriptors/atomic_distances_descriptor.py
 src/readysetgo/structure_clustering/global_descriptors/core.py
+src/readysetgo/structure_clustering/global_descriptors/global_soap_descriptor.py
 src/readysetgo/structure_clustering/global_descriptors/inverse_atomic_distances_descriptor.py
+src/readysetgo/structure_clustering/global_descriptors/mbtr_descriptor.py
 src/readysetgo/structure_clustering/global_descriptors/experimental/gauss_atomic_distances_desciptor.py
 src/readysetgo/structure_clustering/global_descriptors/utils/__init__.py
 src/readysetgo/structure_clustering/global_descriptors/utils/format_atoms_list.py

@@ -1,12 +1,12 @@
 from ...utils.common_functions import set_validated_attribute
 from abc import ABC, abstractmethod
 import numpy as np
-
+from ase import Atoms
 
 class GlobalDescriptor(ABC):
     """Descriptor Matrix for structures."""
 
-    def __init__(self, structure=None, verbose=0, descriptor_name=None, dimensions=128):
+    def __init__(self, structure: Atoms | None = None, verbose=0, descriptor_name=None, dimensions=128):
         self.structure = structure
         self.verbose = verbose
         self.descriptor_name = descriptor_name
@@ -26,9 +26,15 @@ class GlobalDescriptor(ABC):
     def set_attribute(self, name, value):
         """Sets an attribute of the global descriptor object"""
         set_validated_attribute(self, name, value, self.__class__.allowed_value_types, self.__class__.allowed_object_types)
-        
+    
+
     @abstractmethod
-    def make_char_vec(self, max_distance: float) -> np.ndarray:
+    def __str__(self) -> str:
+        """String representation of the global descriptor object"""
+        raise NotImplementedError("This method should be overridden by subclasses")
+    
+    @abstractmethod
+    def make_char_vec(self, max_distance: float = 1.0) -> np.ndarray:
         """Returns the characteristic vector from a given ase atoms object
          Args:
             max_distance (float): The maximum possible distance for the cell/structure.

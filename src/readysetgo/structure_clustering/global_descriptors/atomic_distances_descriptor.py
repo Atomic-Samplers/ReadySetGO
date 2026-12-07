@@ -10,6 +10,9 @@ class AtomicDistancesDescriptor(GlobalDescriptor):
         super().__init__(structure, verbose, dimensions)
         self.descriptor_name = "Atomic Distances"
 
+    def __str__(self) -> str:
+        return "AtomicDistances"
+    
     def get_max_possible_distance(self) -> float:
         """
         Returns the maximum possible distance for the cell in periodic boundary conditions.
